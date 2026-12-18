@@ -1,36 +1,34 @@
-package app.morphe.patches.geode
+package app.template.patches.geode
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.rawResourcePatch
 
-// Geometry Dash Android paket adi
 private const val GD_PACKAGE = "com.robtopx.geometryjump"
 
-// NOT: Import ve DSL isimleri sablondaki ornek yamalara gore degisebilir.
-// Derleme hatasi alirsan Actions log'unu bana at, duzeltelim.
+// NOT: Import ve DSL isimleri sablondaki example yamasina gore
+// degisebilir. Derleme hatasi olursa Actions log'unu at.
 
-// 1) Geode .so dosyalarini APK'ya ekler.
-//    Kaynak: patches/src/main/resources/geode/arm64-v8a/*.so
+// 1) Geode .so dosyasini APK'ya ekler.
+//    Kaynak: patches/src/main/resources/geode/arm64-v8a/Geode.android64.so
 val geodeLibsPatch = rawResourcePatch(
     name = "Geode libs",
-    description = "Geode kutuphanelerini APK'ya ekler.",
+    description = "Geode kutuphanesini APK'ya ekler.",
 ) {
     compatibleWith(GD_PACKAGE)
 
     execute {
         val abi = "arm64-v8a"
-        val libs = listOf("libGeode.so") // Geode release'indeki gercek dosya adlariyla degistir
+        val source = "Geode.android64.so" // resources icindeki ad
+        val target = "libGeode.so"         // APK icindeki ad (loadLibrary icin)
 
-        libs.forEach { name ->
-            val input = object {}.javaClass.getResourceAsStream("/geode/$abi/$name")
-                ?: throw PatchException("$name resources/geode/$abi/ altinda bulunamadi")
+        val input = object {}.javaClass.getResourceAsStream("/geode/$abi/$source")
+            ?: throw PatchException("$source resources/geode/$abi/ altinda bulunamadi")
 
-            val target = get("lib/$abi/$name")
-            target.parentFile?.mkdirs()
-            input.use { src -> target.outputStream().use { src.copyTo(it) } }
-        }
+        val file = get("lib/$abi/$target")
+        file.parentFile?.mkdirs()
+        input.use { src -> file.outputStream().use { src.copyTo(it) } }
     }
 }
 
