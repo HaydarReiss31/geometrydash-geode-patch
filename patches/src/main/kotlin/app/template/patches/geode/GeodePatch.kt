@@ -39,22 +39,34 @@ val geodeLoadPatch = bytecodePatch(
             "Lcom/robtopx/geometryjump/GeometryJump;",
             "Lorg/cocos2dx/lib/Cocos2dxActivity;",
         )
+        val preferred = listOf("onCreate", "onStart", "onResume", "attachBaseContext")
 
-        // onCreate(Bundle): p0 (this) + p1 (Bundle) = 2 parametre register'i.
-        // registerCount 3 veya daha fazlaysa v0 bos, metodun basinda guvenle kullanilir.
-        val onCreate = hookClasses.firstNotNullOfOrNull { cls ->
+        val allMethods = hookClasses.flatMap { cls ->
             try {
-                mutableClassDefBy(cls).methods.firstOrNull { m ->
-                    m.name == "onCreate" &&
-                        m.parameterTypes.size == 1 &&
-                        (m.implementation?.registerCount ?: 0) >= 3
-                }
+                mutableClassDefBy(cls).methods.toList()
             } catch (e: PatchException) {
-                null
+                emptyList()
             }
-        } ?: throw PatchException("Bos register'li onCreate bulunamadi. Denenenler: $hookClasses")
+        }
 
-        onCreate.addInstructions(
+        // Boş yerel register (v0) olan metotlar: registerCount - parametre register'ları >= 1
+        val usable = allMethods.filter { m ->
+            val impl = m.implementation
+            val isStatic = (m.accessFlags and 0x8) != 0
+            val paramRegs = (if (isStatic) 0 else 1) +
+                m.parameterTypes.sumOf { t ->
+                    if (t.toString() == "J" || t.toString() == "D") 2 else 1
+                }
+            impl != null && impl.registerCount - paramRegs >= 1 && m.name in preferred
+        }
+
+        val hook = preferred.firstNotNullOfOrNull { n -> usable.firstOrNull { it.name == n } }
+            ?: throw PatchException(
+                "Uygun hook bulunamadi. Metotlar: " +
+                    allMethods.joinToString { "${it.name}:${it.implementation?.registerCount}" }
+            )
+
+        hook.addInstructions(
             0,
             """
             const-string v0, "Geode"
