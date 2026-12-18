@@ -35,21 +35,26 @@ val geodeLoadPatch = bytecodePatch(
     dependsOn(geodeLibsPatch)
 
     execute {
-        val candidates = listOf(
-            "Lcom/robtopx/geometryjump/RobTopActivity;",
-            "Lorg/cocos2dx/lib/Cocos2dxActivity;",
+        val hookClasses = listOf(
             "Lcom/robtopx/geometryjump/GeometryJump;",
+            "Lorg/cocos2dx/lib/Cocos2dxActivity;",
         )
 
-        val clinit = candidates.firstNotNullOfOrNull { name ->
+        // onCreate(Bundle): p0 (this) + p1 (Bundle) = 2 parametre register'i.
+        // registerCount 3 veya daha fazlaysa v0 bos, metodun basinda guvenle kullanilir.
+        val onCreate = hookClasses.firstNotNullOfOrNull { cls ->
             try {
-                mutableClassDefBy(name).methods.firstOrNull { it.name == "<clinit>" }
+                mutableClassDefBy(cls).methods.firstOrNull { m ->
+                    m.name == "onCreate" &&
+                        m.parameterTypes.size == 1 &&
+                        (m.implementation?.registerCount ?: 0) >= 3
+                }
             } catch (e: PatchException) {
                 null
             }
-        } ?: throw PatchException("Hook sinifi veya <clinit> bulunamadi. Denenenler: $candidates")
+        } ?: throw PatchException("Bos register'li onCreate bulunamadi. Denenenler: $hookClasses")
 
-        clinit.addInstructions(
+        onCreate.addInstructions(
             0,
             """
             const-string v0, "Geode"
