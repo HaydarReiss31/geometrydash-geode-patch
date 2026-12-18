@@ -35,9 +35,19 @@ val geodeLoadPatch = bytecodePatch(
     dependsOn(geodeLibsPatch)
 
     execute {
-        val clinit = mutableClassDefBy("Lorg/cocos2dx/cpp/AppActivity;")
-            .methods.firstOrNull { it.name == "<clinit>" }
-            ?: throw PatchException("AppActivity.<clinit> bulunamadi")
+        val candidates = listOf(
+            "Lcom/robtopx/geometryjump/RobTopActivity;",
+            "Lorg/cocos2dx/lib/Cocos2dxActivity;",
+            "Lcom/robtopx/geometryjump/GeometryJump;",
+        )
+
+        val clinit = candidates.firstNotNullOfOrNull { name ->
+            try {
+                mutableClassDefBy(name).methods.firstOrNull { it.name == "<clinit>" }
+            } catch (e: PatchException) {
+                null
+            }
+        } ?: throw PatchException("Hook sinifi veya <clinit> bulunamadi. Denenenler: $candidates")
 
         clinit.addInstructions(
             0,
